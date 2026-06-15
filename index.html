@@ -1,0 +1,135 @@
+
+<!doctype html><html lang="ja"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>出荷チェックPRO v1.1</title>
+<style>
+body{font-family:-apple-system,sans-serif;background:#f3f4f6;margin:0}
+header{background:#111827;color:#fff;padding:16px}
+.card{background:#fff;margin:12px;padding:14px;border-radius:12px}
+input,textarea{width:100%;padding:10px;font-size:16px;box-sizing:border-box}
+button{padding:14px;border:0;border-radius:10px;font-weight:bold}
+.main{background:#f97316;width:100%;font-size:24px}
+.big{font-size:38px;font-weight:bold}
+table{width:100%;border-collapse:collapse}
+td,th{border-bottom:1px solid #ddd;padding:6px}
+</style></head><body>
+<header><h2>出荷チェックPRO v1.1</h2></header>
+
+<div class="card">
+1台あたり出荷t数<input id="per" type="number" step="0.1">
+予定出荷t数<input id="target" type="number" step="0.1">
+ダンプ番号（改行入力）
+<textarea id="trucks" rows="5"></textarea>
+</div>
+
+<div class="card">
+<div>現在の伝票No.</div><div class="big" id="slip">1</div>
+<div>出荷ダンプ</div><div class="big" id="truck">-</div>
+<div>この伝票発行後の累積</div><div class="big" id="nextTotal">0.0t</div>
+<div>残り</div><div class="big" id="remain">0.0t</div>
+<div>達成率</div><div class="big" id="rate">0%</div>
+</div>
+
+<div class="card">
+<button class="main" onclick="add()">＋ 出荷完了</button><br><br>
+<button onclick="undo()">↩︎ 1台戻す</button>
+<button onclick="resetAll()">リセット</button>
+</div>
+
+<div class="card">
+<h3>履歴</h3>
+<table id="hist"></table>
+</div>
+
+<script>
+const KEY="shipping_pro_v11";
+let count=0,history=[];
+
+function save(){
+ localStorage.setItem(KEY,JSON.stringify({
+  count,history,per:per.value,target:target.value,trucks:trucks.value
+ }));
+}
+function load(){
+ const d=JSON.parse(localStorage.getItem(KEY)||"null");
+ if(!d) return;
+ count=d.count||0;
+ history=d.history||[];
+ per.value=d.per||"";
+ target.value=d.target||"";
+ trucks.value=d.trucks||"";
+}
+function truckList(){
+ return trucks.value.split(/\\n/).map(v=>String(parseInt(v,10))).filter(v=>v && v!="NaN");
+}
+function update(){
+ const list=truckList();
+ const p=Number(per.value)||0;
+ const t=Number(target.value)||0;
+
+ const currentSlip=count+1;
+ const projectedTotal=currentSlip*p;
+
+ slip.textContent=currentSlip;
+ truck.textContent=list.length?list[count % list.length]:"-";
+ nextTotal.textContent=projectedTotal.toFixed(1)+"t";
+ remain.textContent=(t-projectedTotal).toFixed(1)+"t";
+ rate.textContent=(t?((projectedTotal/t)*100):0).toFixed(1)+"%";
+
+ let h="<tr><th>No</th><th>時刻</th><th>ダンプ</th><th>累積t</th></tr>";
+ history.forEach(r=>{
+   h+=`<tr><td>${r.no}</td><td>${r.time}</td><td>${r.truck}</td><td>${r.total}</td></tr>`;
+ });
+ hist.innerHTML=h;
+
+ save();
+}
+function add(){
+ const list=truckList();
+ if(!list.length){alert("ダンプ番号を入力してください");return;}
+ const p=Number(per.value)||0;
+
+ count++;
+
+ const d=new Date();
+ const tm=d.toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"});
+
+ history.push({
+   no:count,
+   time:tm,
+   truck:list[(count-1)%list.length],
+   total:(count*p).toFixed(1)
+ });
+
+ update();
+}
+function undo(){
+ if(!count) return;
+ count--;
+ history.pop();
+ update();
+}
+function resetAll(){
+ if(confirm("リセットしますか？")){
+   count=0;
+   history=[];
+   update();
+ }
+}
+
+load();
+
+const per=document.getElementById("per");
+const target=document.getElementById("target");
+const trucks=document.getElementById("trucks");
+const slip=document.getElementById("slip");
+const truck=document.getElementById("truck");
+const nextTotal=document.getElementById("nextTotal");
+const remain=document.getElementById("remain");
+const rate=document.getElementById("rate");
+const hist=document.getElementById("hist");
+
+document.addEventListener("input",update);
+update();
+</script>
+</body></html>
